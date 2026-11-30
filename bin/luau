@@ -1,0 +1,19 @@
+#!/bin/sh
+# Self-healing launcher for luau. Mode (bin/luau.mode, written by the bot's runtime probe):
+#   portable       -> bin/luau.portable   (static, generic CPU; python build_luau.py --portable)
+#   stock-bundled  -> bin/luau.stock      (official Luau release) + bundled glibc (bin/glibc)
+#   stock-system   -> bin/luau.stock      with the host libraries
+#   (none)         -> luau.portable if present, else luau.real (bundled glibc for luau)
+D="$(cd "$(dirname "$0")" && pwd)"
+L="$D/glibc/ld-linux-x86-64.so.2"
+M=""; [ -f "$D/luau.mode" ] && M="$(cat "$D/luau.mode" 2>/dev/null)"
+case "$M" in
+  portable)      [ -x "$D/luau.portable" ] && exec "$D/luau.portable" "$@" ;;
+  stock-bundled) [ -x "$D/luau.stock" ] && [ -x "$L" ] && exec "$L" --library-path "$D/glibc" "$D/luau.stock" "$@" ;;
+  stock-system)  [ -x "$D/luau.stock" ] && exec "$D/luau.stock" "$@" ;;
+  *)             [ -x "$D/luau.portable" ] && exec "$D/luau.portable" "$@" ;;
+esac
+if [ -z "$LUAU_SYSTEM_LIBS" ] && [ -x "$L" ]; then
+  exec "$L" --library-path "$D/glibc" "$D/luau.real" "$@"
+fi
+exec "$D/luau.real" "$@"
